@@ -1,0 +1,7 @@
+[build]
+  publish = "."
+
+[[redirects]]
+  from = "/questions"
+  to = "/questions.json"
+  status = 200

@@ -1,0 +1,53 @@
+{
+	"items": [
+		{
+			"id": "SAT-M-101",
+			"type": "Math",
+			"prompt": "If 4x - 12 = 0, what is the value of x?",
+			"choices": ["-3", "0", "3", "12"],
+			"answerIndex": 2,
+			"explanation": "4x = 12, so x = 3."
+		},
+		{
+			"id": "SAT-RW-201",
+			"type": "Reading",
+			"prompt": "Choose the most concise option: 'At this point in time'",
+			"choices": ["At the present moment", "At this time", "Currently", "Now"],
+			"answerIndex": 3,
+			"explanation": "'Now' is the most concise and precise."
+		},
+		{
+			"id": "SAT-M-102",
+			"type": "Math",
+			"prompt": "A line with slope 3 passes through (2, 1). What is its y-intercept?",
+			"choices": ["-5", "-2", "1", "7"],
+			"answerIndex": 0,
+			"explanation": "y = 3x + b; 1 = 3*2 + b ⇒ b = -5."
+		},
+		{
+			"id": "SAT-RW-202",
+			"type": "Reading",
+			"prompt": "Correct the pronoun agreement: 'Each of the players must submit their waiver.'",
+			"choices": ["his or her waiver", "their waiver", "the waiver of them", "waiver"],
+			"answerIndex": 0,
+			"explanation": "'Each' is singular; use 'his or her' (or singular 'their' in modern usage; SAT often prefers traditional)."
+		},
+		{
+			"id": "SAT-M-103",
+			"type": "Math",
+			"prompt": "The average of five numbers is 8. If the sum of four of them is 35, what is the fifth number?",
+			"choices": ["3", "5", "7", "9"],
+			"answerIndex": 1,
+			"explanation": "Total is 5*8 = 40. Fifth = 40 - 35 = 5."
+		},
+		{
+			"id": "SAT-RW-203",
+			"type": "Reading",
+			"prompt": "Select the best transition: 'The proposal saved costs. ____, productivity increased.'",
+			"choices": ["Nevertheless", "Similarly", "Consequently", "However"],
+			"answerIndex": 2,
+			"explanation": "Cause and effect: 'Consequently'."
+		}
+	]
+}
+

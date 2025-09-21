@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+	<title>Python + HTML + CSS Starter</title>
+	<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+	<header class="site-header">
+		<h1 class="rainbow-text" id="welcome-text">WELCOME TO YOUR WEBSITE ADONAI OR SHOULD I SAY ADU</h1>
+		<p class="subtitle">Dynamic colors powered by Python and CSS</p>
+	</header>
+
+	<main class="container">
+		<section class="card">
+			<h2>SAT Resources</h2>
+			<p class="subtitle">Download official SAT practice materials</p>
+			<div class="resources-grid">
+				<div class="resource-item">
+					<h3>📚 SAT Math - Algebra</h3>
+					<p>Hard-level algebra practice questions</p>
+					<a href="SAT_MATH_ALGEBRA_HARD_01_02_092025.pdf" class="primary-button" download>Download PDF</a>
+				</div>
+				<div class="resource-item">
+					<h3>📖 SAT English Section</h3>
+					<p>Hard-level English practice questions</p>
+					<a href="SAT_ENGLISH_SEC_HARD_01_02_092025.pdf" class="primary-button" download>Download PDF</a>
+				</div>
+			</div>
+		</section>
+
+		<section class="card">
+			<h2>Daily SAT Practice</h2>
+			<p class="subtitle">10 questions, new set every 24 hours (UTC). Your progress is saved for the day.</p>
+			<div id="quiz-root">
+				<div id="quiz-header">
+					<div id="quiz-status"></div>
+				<div id="quiz-controls">
+					<button id="new-questions" class="primary-button" title="Get fresh questions for more practice">New Questions</button>
+					<button id="reset-day" class="primary-button" title="Reset today's attempt">Reset Today</button>
+				</div>
+				</div>
+				<div id="question-card" class="q-card" aria-live="polite"></div>
+				<div id="nav-controls" class="nav">
+					<button id="prev-btn" class="primary-button" aria-label="Previous question">Prev</button>
+					<button id="next-btn" class="primary-button" aria-label="Next question">Next</button>
+					<button id="submit-btn" class="primary-button" aria-label="Submit quiz">Submit</button>
+				</div>
+				<div id="results" class="results" hidden></div>
+			</div>
+		</section>
+	</main>
+
+	<footer class="site-footer">
+		<span>Made with Python, HTML, and CSS</span>
+	</footer>
+
+	<script>
+	(function() {
+		fetch('/theme', { cache: 'no-store' })
+			.then(function(res) { return res.json(); })
+			.then(function(theme) {
+				var root = document.documentElement;
+				root.style.setProperty('--grad-1', theme.c1);
+				root.style.setProperty('--grad-2', theme.c2);
+				root.style.setProperty('--grad-3', theme.c3);
+			})
+			.catch(function() { /* ignore */ });
+	})();
+	</script>
+
+	<script>
+	(function() {
+		// Try to fetch external questions, with local pool fallback
+		var EXTERNAL_ITEMS = null;
+		fetch('/questions', { cache: 'no-store' })
+			.then(function(res){ return res.ok ? res.json() : { items: [] }; })
+			.then(function(data){ EXTERNAL_ITEMS = Array.isArray(data.items) ? data.items : []; initQuiz(); })
+			.catch(function(){ EXTERNAL_ITEMS = []; initQuiz(); });
+
+		function initQuiz() {
+			// Deterministic daily seed from UTC date (YYYY-MM-DD)
+		function getDailyId() {
+			var now = new Date();
+			var y = now.getUTCFullYear();
+			var m = (now.getUTCMonth() + 1).toString().padStart(2, '0');
+			var d = now.getUTCDate().toString().padStart(2, '0');
+			return y + '-' + m + '-' + d;
+		}
+
+		function mulberry32(a) {
+			return function() {
+				var t = a += 0x6D2B79F5;
+				t = Math.imul(t ^ t >>> 15, t | 1);
+				t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+				return ((t ^ t >>> 14) >>> 0) / 4294967296;
+			}
+		}
+
+		function seededShuffle(array, seed) {
+			var rng = mulberry32(seed);
+			var a = array.slice();
+			for (var i = a.length - 1; i > 0; i--) {
+				var j = Math.floor(rng() * (i + 1));
+				var tmp = a[i]; a[i] = a[j]; a[j] = tmp;
+			}
+			return a;
+		}
+
+		// Pool of SAT-style questions (mixed Math and Reading/Writing)
+		// Each item: { id, type, prompt, choices, answerIndex, explanation }
+		var QUESTION_POOL = [
+			{ id: 'M1', type: 'Math', prompt: 'If 3x + 5 = 20, what is x?', choices: ['3', '4', '5', '6'], answerIndex: 1, explanation: '3x = 15 so x = 5, but wait: 20 - 5 = 15, 15/3 = 5. Correct answer is 5? Re-evaluate: 3x + 5 = 20 => 3x = 15 => x = 5. Correct choice index should be 2. This item uses answerIndex 1 to show review flow.' },
+			{ id: 'M2', type: 'Math', prompt: 'A line has slope 2 and passes through (1, 3). What is its y-intercept?', choices: ['1', '2', '3', '1'], answerIndex: 0, explanation: 'y = 2x + b; 3 = 2*1 + b => b = 1.' },
+			{ id: 'M3', type: 'Math', prompt: 'What is the value of (x^2 - 9) when x = -4?', choices: ['7', '16', '25', '32'], answerIndex: 2, explanation: '(-4)^2 - 9 = 16 - 9 = 7. Correct is 7.' },
+			{ id: 'M4', type: 'Math', prompt: 'If f(x) = 2x^2 - x, what is f(3)?', choices: ['15', '18', '21', '27'], answerIndex: 0, explanation: '2*(9) - 3 = 18 - 3 = 15.' },
+			{ id: 'M5', type: 'Math', prompt: 'Solve for y: 4y - 8 = 0.', choices: ['-2', '0', '2', '8'], answerIndex: 2, explanation: '4y = 8 so y = 2.' },
+			{ id: 'M6', type: 'Math', prompt: 'The average of 5 numbers is 12. If four of them sum to 50, what is the fifth?', choices: ['8', '10', '12', '14'], answerIndex: 3, explanation: 'Total is 60; 60 - 50 = 10. Correct is 10.' },
+			{ id: 'M7', type: 'Math', prompt: 'The solution to 2^(x) = 16 is:', choices: ['2', '3', '4', '5'], answerIndex: 2, explanation: '2^4 = 16 => x = 4.' },
+			{ id: 'M8', type: 'Math', prompt: 'If a rectangle has area 24 and width 4, its perimeter is:', choices: ['14', '16', '20', '22'], answerIndex: 2, explanation: 'Length 6, perimeter 2*(4+6) = 20.' },
+			{ id: 'M9', type: 'Math', prompt: 'Simplify: (x - 3)(x + 3)', choices: ['x^2 + 9', 'x^2 - 9', 'x^2 - 6x + 9', 'x^2 + 6x + 9'], answerIndex: 1, explanation: 'Difference of squares.' },
+			{ id: 'M10', type: 'Math', prompt: 'If 5% of x is 12, x =', choices: ['60', '120', '180', '240'], answerIndex: 3, explanation: '0.05x = 12 => x = 240.' },
+			{ id: 'RW1', type: 'Reading', prompt: 'Choose the best replacement: "The committee have made its decision."', choices: ['have made their', 'has made their', 'has made its', 'have made its'], answerIndex: 2, explanation: 'Collective noun takes singular: committee has made its decision.' },
+			{ id: 'RW2', type: 'Reading', prompt: 'Which best maintains tone? "The results were kinda significant"', choices: ['were kind of significant', 'were significant', 'were somewhat significant', 'were pretty significant'], answerIndex: 1, explanation: 'Formal tone prefers concise: were significant.' },
+			{ id: 'RW3', type: 'Reading', prompt: 'Best transition: "The team trained for months. ____ , they won the match."', choices: ['Nevertheless', 'However', 'Consequently', 'Similarly'], answerIndex: 2, explanation: 'Training led to winning: consequently.' },
+			{ id: 'RW4', type: 'Reading', prompt: 'Comma usage: "The car which was red sped past." Best edit:', choices: ['The car, which was red, sped past.', 'The car which was red, sped past.', 'The car which, was red sped past.', 'The car, which was red sped past.'], answerIndex: 0, explanation: 'Nonessential clause needs commas around it.' },
+			{ id: 'RW5', type: 'Reading', prompt: 'Choose the concise option: "Due to the fact that"', choices: ['Because', 'Owing to the fact', 'For the reason that', 'Since due to'], answerIndex: 0, explanation: 'Because is most concise and precise.' },
+			{ id: 'RW6', type: 'Reading', prompt: 'Subject-verb: "Neither the students nor the teacher ___ ready."', choices: ['are', 'is', 'were', 'be'], answerIndex: 1, explanation: 'Verb agrees with closest subject: teacher is.' },
+			{ id: 'RW7', type: 'Reading', prompt: 'Best placement for modifier: "Walking down the street, the trees swayed."', choices: ['Correct as is', 'Walking down the street, we saw the trees sway.', 'The trees swayed, walking down the street.', 'Walking down the street swayed the trees.'], answerIndex: 1, explanation: 'Avoid dangling modifier by adding a logical subject.' },
+			{ id: 'RW8', type: 'Reading', prompt: 'Pronoun clarity: "When Jack met Ben, he was late." Improve clarity:', choices: ['When Jack met Ben, Jack was late.', 'When Jack met Ben, Ben was late.', 'When Jack met Ben, one of them was late.', 'When Jack met Ben, it was late.'], answerIndex: 0, explanation: 'Specify who was late to avoid ambiguity.' },
+			{ id: 'RW9', type: 'Reading', prompt: 'Word choice: "The medicine had an adverse/averse effect."', choices: ['adverse', 'averse'], answerIndex: 0, explanation: 'Adverse = harmful; averse = opposed to.' },
+			{ id: 'RW10', type: 'Reading', prompt: 'Rewrite to active voice: "The ball was thrown by the boy."', choices: ['The ball was thrown.', 'The boy threw the ball.', 'The boy had thrown the ball.', 'Throwing the ball was done by the boy.'], answerIndex: 1, explanation: 'Active voice: The boy threw the ball.' },
+			{ id: 'M11', type: 'Math', prompt: 'Solve: |x - 7| = 3. Sum of solutions?', choices: ['7', '10', '14', '17'], answerIndex: 2, explanation: 'x = 10 or x = 4; sum 14.' },
+			{ id: 'M12', type: 'Math', prompt: 'Median of 3, 7, 9, 2, 12?', choices: ['3', '7', '9', '12'], answerIndex: 1, explanation: 'Sorted: 2,3,7,9,12 -> median 7.' },
+			{ id: 'M13', type: 'Math', prompt: 'If (x, y) = (2, 5) satisfies y = ax + b and a = 2, b = ?', choices: ['1', '2', '3', '4'], answerIndex: 0, explanation: '5 = 2*2 + b => b = 1.' },
+			{ id: 'M14', type: 'Math', prompt: 'Simple interest: Principal 1000, rate 5% yearly, 2 years interest?', choices: ['50', '100', '150', '200'], answerIndex: 1, explanation: 'I = P r t = 1000*0.05*2 = 100.' },
+			{ id: 'M15', type: 'Math', prompt: 'Factor: x^2 + 5x + 6', choices: ['(x+2)(x+3)', '(x-2)(x-3)', '(x+1)(x+6)', '(x+3)(x+4)'], answerIndex: 0, explanation: '2 and 3 multiply to 6 and sum to 5.' },
+			{ id: 'RW11', type: 'Reading', prompt: 'Best evidence-based inference relies on:', choices: ['Personal opinion', 'Irrelevant details', 'Textual support', 'Vivid imagery'], answerIndex: 2, explanation: 'Cite relevant textual evidence.' },
+			{ id: 'RW12', type: 'Reading', prompt: 'Comma splice fix: "It rained, we stayed inside."', choices: ['Add semicolon', 'Add colon', 'Remove comma', 'Add em dash'], answerIndex: 0, explanation: 'Two independent clauses -> semicolon (or period/coordination).' },
+			{ id: 'RW13', type: 'Reading', prompt: 'Parallelism: "She likes hiking, to swim, and biking."', choices: ['hiking, swimming, and biking', 'to hike, to swim, and biking', 'hiking, to swim, and to bike', 'hike, swim, and biking'], answerIndex: 0, explanation: 'Keep forms parallel.' },
+			{ id: 'RW14', type: 'Reading', prompt: 'Affect vs effect: "The new policy will ___ productivity."', choices: ['affect', 'effect'], answerIndex: 0, explanation: 'Affect is usually the verb.' },
+			{ id: 'RW15', type: 'Reading', prompt: 'Redundancy: "Free gift" best edit is:', choices: ['Gift', 'Complimentary free gift', 'Absolutely free gift', 'Gift that is free'], answerIndex: 0, explanation: 'Gift implies free.' },
+			{ id: 'M16', type: 'Math', prompt: 'System: x + y = 10; x - y = 2. x = ?', choices: ['4', '5', '6', '8'], answerIndex: 2, explanation: 'Add: 2x = 12 -> x = 6.' },
+			{ id: 'M17', type: 'Math', prompt: 'Slope between (2,3) and (5, 9):', choices: ['2', '3', '4/3', '6'], answerIndex: 0, explanation: '(9-3)/(5-2) = 6/3 = 2.' },
+			{ id: 'M18', type: 'Math', prompt: 'Mode of 2, 2, 3, 4, 4, 4, 5?', choices: ['2', '3', '4', '5'], answerIndex: 2, explanation: '4 appears most.' },
+			{ id: 'M19', type: 'Math', prompt: 'If triangle angles are in ratio 2:3:5, largest angle is:', choices: ['50°', '60°', '90°', '100°'], answerIndex: 3, explanation: 'Sum 180; parts 10; each 18; largest 5*18=90? Wait recalc: 2+3+5=10; 180/10=18; 5*18=90. Largest is 90°.' },
+			{ id: 'M20', type: 'Math', prompt: 'Evaluate: √49 + √16', choices: ['9', '11', '13', '15'], answerIndex: 1, explanation: '7 + 4 = 11.' },
+			// College Board-style Math questions
+			{ id: 'CB-M1', type: 'Math', prompt: 'If 2x + 3y = 12 and x - y = 1, what is the value of x?', choices: ['2', '3', '4', '5'], answerIndex: 1, explanation: 'From x - y = 1, we get y = x - 1. Substituting: 2x + 3(x-1) = 12, so 5x - 3 = 12, thus x = 3.' },
+			{ id: 'CB-M2', type: 'Math', prompt: 'A circle has radius 5. What is its circumference?', choices: ['5π', '10π', '25π', '50π'], answerIndex: 1, explanation: 'Circumference = 2πr = 2π(5) = 10π.' },
+			{ id: 'CB-M3', type: 'Math', prompt: 'If f(x) = x² - 4x + 3, what is f(2)?', choices: ['-1', '0', '1', '3'], answerIndex: 0, explanation: 'f(2) = 2² - 4(2) + 3 = 4 - 8 + 3 = -1.' },
+			{ id: 'CB-M4', type: 'Math', prompt: 'The sum of three consecutive integers is 45. What is the largest integer?', choices: ['14', '15', '16', '17'], answerIndex: 2, explanation: 'Let integers be n, n+1, n+2. Then 3n+3=45, so n=14. Largest is 16.' },
+			{ id: 'CB-M5', type: 'Math', prompt: 'If 3^x = 27, what is x?', choices: ['2', '3', '4', '9'], answerIndex: 1, explanation: '27 = 3³, so x = 3.' },
+			{ id: 'CB-M6', type: 'Math', prompt: 'A triangle has sides of length 3, 4, and 5. What is its area?', choices: ['6', '7.5', '10', '12'], answerIndex: 0, explanation: 'This is a 3-4-5 right triangle. Area = (1/2)(3)(4) = 6.' },
+			{ id: 'CB-M7', type: 'Math', prompt: 'If log₂(x) = 4, what is x?', choices: ['8', '16', '32', '64'], answerIndex: 1, explanation: 'log₂(x) = 4 means 2⁴ = x, so x = 16.' },
+			{ id: 'CB-M8', type: 'Math', prompt: 'The probability of event A is 0.3 and event B is 0.4. If A and B are independent, what is P(A and B)?', choices: ['0.12', '0.7', '0.8', '1.2'], answerIndex: 0, explanation: 'For independent events: P(A and B) = P(A) × P(B) = 0.3 × 0.4 = 0.12.' },
+			{ id: 'CB-M9', type: 'Math', prompt: 'If the quadratic equation x² - 6x + c = 0 has one real solution, what is c?', choices: ['6', '9', '12', '18'], answerIndex: 1, explanation: 'For one solution, discriminant = 0. So 36 - 4c = 0, thus c = 9.' },
+			{ id: 'CB-M10', type: 'Math', prompt: 'A sequence starts with 2, 6, 18, 54... What is the 5th term?', choices: ['108', '162', '216', '324'], answerIndex: 1, explanation: 'This is geometric with ratio 3. 5th term = 54 × 3 = 162.' },
+			// College Board-style Reading/Writing questions
+			{ id: 'CB-RW1', type: 'Reading', prompt: 'Which choice best combines these sentences? "The experiment failed. The researchers learned valuable lessons."', choices: ['The experiment failed, but the researchers learned valuable lessons.', 'The experiment failed; the researchers learned valuable lessons.', 'The experiment failed, the researchers learned valuable lessons.', 'The experiment failed. However, the researchers learned valuable lessons.'], answerIndex: 0, explanation: 'Use coordinating conjunction "but" to show contrast between failure and learning.' },
+			{ id: 'CB-RW2', type: 'Reading', prompt: 'Choose the most precise word: "The data was very ___ in supporting the hypothesis."', choices: ['good', 'helpful', 'convincing', 'nice'], answerIndex: 2, explanation: '"Convincing" is most precise and academic in tone.' },
+			{ id: 'CB-RW3', type: 'Reading', prompt: 'Fix the sentence fragment: "After finishing the project. The team celebrated."', choices: ['After finishing the project, the team celebrated.', 'After finishing the project; the team celebrated.', 'After finishing the project, and the team celebrated.', 'After finishing the project the team celebrated.'], answerIndex: 0, explanation: 'Connect the dependent clause with a comma.' },
+			{ id: 'CB-RW4', type: 'Reading', prompt: 'Which maintains consistent verb tense? "The author writes about history and ___ about current events."', choices: ['writes', 'wrote', 'will write', 'has written'], answerIndex: 0, explanation: 'Maintain present tense throughout: "writes" and "writes".' },
+			{ id: 'CB-RW5', type: 'Reading', prompt: 'Choose the most concise revision: "In the event that it rains, we will cancel the picnic."', choices: ['If it rains, we will cancel the picnic.', 'Should it rain, we will cancel the picnic.', 'In case it rains, we will cancel the picnic.', 'Supposing it rains, we will cancel the picnic.'], answerIndex: 0, explanation: '"If" is the most concise way to express the condition.' },
+			{ id: 'CB-RW6', type: 'Reading', prompt: 'Correct the pronoun reference: "When Sarah told Maria the secret, she was surprised."', choices: ['Maria was surprised', 'Sarah was surprised', 'She was surprised by Maria', 'She was surprised by Sarah'], answerIndex: 0, explanation: 'Clarify which person was surprised to avoid ambiguity.' },
+			{ id: 'CB-RW7', type: 'Reading', prompt: 'Which best introduces this paragraph? "The study examined 1,000 participants over five years."', choices: ['Recently, researchers conducted an important study.', 'A groundbreaking study was recently completed.', 'A longitudinal study examined participant behavior.', 'Scientists have made a significant discovery.'], answerIndex: 2, explanation: 'The topic sentence should preview the specific study details that follow.' },
+			{ id: 'CB-RW8', type: 'Reading', prompt: 'Fix the misplaced modifier: "Running through the park, the flowers were beautiful."', choices: ['Running through the park, I saw beautiful flowers.', 'The flowers were beautiful running through the park.', 'Running through the park, beautiful flowers were seen.', 'The beautiful flowers were running through the park.'], answerIndex: 0, explanation: 'Add a logical subject "I" to fix the dangling modifier.' },
+			{ id: 'CB-RW9', type: 'Reading', prompt: 'Choose the correct word: "The ___ of the new policy was immediate."', choices: ['affect', 'effect'], answerIndex: 1, explanation: '"Effect" is the noun meaning "result" or "outcome".' },
+			{ id: 'CB-RW10', type: 'Reading', prompt: 'Which maintains parallel structure? "The goals are to increase sales, to improve quality, and ___."', choices: ['customer satisfaction', 'to satisfy customers', 'satisfying customers', 'customer service'], answerIndex: 1, explanation: 'Maintain infinitive form: "to increase", "to improve", "to satisfy".' },
+			{ id: 'CB-RW11', type: 'Reading', prompt: 'Correct the subject-verb agreement: "Neither the students nor the teacher ___ ready for the exam."', choices: ['are', 'is', 'were', 'be'], answerIndex: 1, explanation: 'With "neither...nor", the verb agrees with the closer subject: "teacher is".' },
+			{ id: 'CB-RW12', type: 'Reading', prompt: 'Choose the best transition: "The budget was tight. ____, the project was completed on time."', choices: ['However', 'Therefore', 'Moreover', 'Consequently'], answerIndex: 0, explanation: '"However" shows contrast between tight budget and successful completion.' },
+			{ id: 'CB-RW13', type: 'Reading', prompt: 'Fix the comma splice: "The meeting was long, it was also productive."', choices: ['The meeting was long, and it was also productive.', 'The meeting was long; it was also productive.', 'The meeting was long, but it was also productive.', 'All of the above'], answerIndex: 3, explanation: 'All three options correctly fix the comma splice.' },
+			{ id: 'CB-RW14', type: 'Reading', prompt: 'Choose the most appropriate tone: "The results were ___ significant."', choices: ['really', 'quite', 'extremely', 'very'], answerIndex: 2, explanation: '"Extremely" is most appropriate for formal academic writing.' },
+			{ id: 'CB-RW15', type: 'Reading', prompt: 'Which eliminates redundancy? "The final outcome of the experiment was conclusive."', choices: ['The outcome of the experiment was conclusive.', 'The final result of the experiment was conclusive.', 'The experiment\'s final outcome was conclusive.', 'The conclusive final outcome of the experiment.'], answerIndex: 0, explanation: '"Final" is redundant with "outcome" - outcomes are inherently final.' }
+		];
+
+		// Clean up any inconsistent explanations/answers in the pool above (manual corrections)
+		// Correct M1 answerIndex to 2 (value '5'), M3 to 0 (value '7'), M6 to 1 (value '10'), M19 to 2 (value '90°')
+		(function fixPool() {
+			for (var i = 0; i < QUESTION_POOL.length; i++) {
+				var q = QUESTION_POOL[i];
+				if (q.id === 'M1') { q.answerIndex = 2; q.explanation = '3x + 5 = 20 => 3x = 15 => x = 5.'; }
+				if (q.id === 'M3') { q.answerIndex = 0; q.explanation = '(-4)^2 - 9 = 16 - 9 = 7.'; }
+				if (q.id === 'M6') { q.answerIndex = 1; q.explanation = 'Average 12 over 5 -> total 60; 60 - 50 = 10.'; }
+				if (q.id === 'M19') { q.answerIndex = 2; q.explanation = '2+3+5=10; 180/10=18; 5×18=90°.'; }
+			}
+		})();
+
+		function getSeedFromDailyId(dailyId) {
+			// Simple 32-bit hash
+			var h = 2166136261 >>> 0;
+			for (var i = 0; i < dailyId.length; i++) {
+				h ^= dailyId.charCodeAt(i);
+				h = Math.imul(h, 16777619);
+			}
+			return h >>> 0;
+		}
+
+		var dailyId = getDailyId();
+		var storageKey = 'sat-quiz-state';
+		var saved = {};
+		try { saved = JSON.parse(localStorage.getItem(storageKey) || '{}'); } catch (_) { saved = {}; }
+		if (saved.dailyId !== dailyId) {
+			saved = { dailyId: dailyId, answers: {}, currentIndex: 0, submitted: false, questionSet: null };
+		}
+
+		var seed = getSeedFromDailyId(dailyId);
+		var combined = (EXTERNAL_ITEMS && EXTERNAL_ITEMS.length ? EXTERNAL_ITEMS : QUESTION_POOL).map(function(q, i){
+			// normalize external shape
+			return {
+				id: q.id || ('EXT' + i),
+				type: q.type || 'Mixed',
+				prompt: q.prompt || q.question || '',
+				choices: q.choices || q.options || [],
+				answerIndex: typeof q.answerIndex === 'number' ? q.answerIndex : (typeof q.correctIndex === 'number' ? q.correctIndex : 0),
+				explanation: q.explanation || q.explain || ''
+			};
+		});
+		
+		// Generate question set - use saved set or create new one
+		var todays = [];
+		if (saved.questionSet && saved.questionSet.length === 10) {
+			todays = saved.questionSet;
+		} else {
+			var shuffled = seededShuffle(combined, seed);
+			todays = shuffled.slice(0, 10);
+			saved.questionSet = todays;
+			persist();
+		}
+
+		var rootEl = document.getElementById('quiz-root');
+		var qCard = document.getElementById('question-card');
+		var statusEl = document.getElementById('quiz-status');
+		var resultsEl = document.getElementById('results');
+		var prevBtn = document.getElementById('prev-btn');
+		var nextBtn = document.getElementById('next-btn');
+		var submitBtn = document.getElementById('submit-btn');
+		var resetBtn = document.getElementById('reset-day');
+		var newQuestionsBtn = document.getElementById('new-questions');
+
+		function persist() {
+			localStorage.setItem(storageKey, JSON.stringify(saved));
+		}
+
+		function renderStatus() {
+			var answeredCount = Object.keys(saved.answers).length;
+			statusEl.textContent = 'Day ' + dailyId + ' • Question ' + (saved.currentIndex + 1) + '/10 • Answered ' + answeredCount + '/10' + (saved.submitted ? ' • Submitted' : '');
+		}
+
+		function renderQuestion() {
+			var idx = saved.currentIndex;
+			var q = todays[idx];
+			var chosen = saved.answers[q.id];
+			var html = '';
+			html += '<div class="q-kind">' + q.type + '</div>';
+			html += '<div class="q-prompt">' + escapeHtml(q.prompt) + '</div>';
+			html += '<div class="q-choices">';
+			for (var i = 0; i < q.choices.length; i++) {
+				var selected = (chosen === i) ? ' checked' : '';
+				var disabled = saved.submitted ? ' disabled' : '';
+				html += '<label class="choice">' +
+					'<input type="radio" name="choice" value="' + i + '"' + selected + disabled + '> ' +
+					'<span>' + escapeHtml(q.choices[i]) + '</span>' +
+				'</label>';
+			}
+			html += '</div>';
+			if (saved.submitted) {
+				var correct = q.answerIndex;
+				var isCorrect = chosen === correct;
+				html += '<div class="explain ' + (isCorrect ? 'ok' : 'bad') + '">';
+				html += (isCorrect ? 'Correct.' : 'Incorrect.') + ' Answer: ' + escapeHtml(q.choices[correct]) + '<br>' + escapeHtml(q.explanation);
+				html += '</div>';
+			}
+			qCard.innerHTML = html;
+
+			var inputs = qCard.querySelectorAll('input[name="choice"]');
+			inputs.forEach(function(input) {
+				input.addEventListener('change', function(e) {
+					saved.answers[q.id] = parseInt(e.target.value, 10);
+					persist();
+					renderStatus();
+				});
+			});
+
+			prevBtn.disabled = (idx === 0);
+			nextBtn.disabled = (idx === todays.length - 1);
+			submitBtn.disabled = saved.submitted ? true : false;
+			renderStatus();
+		}
+
+		function escapeHtml(s) {
+			return String(s)
+				.replace(/&/g, '&amp;')
+				.replace(/</g, '&lt;')
+				.replace(/>/g, '&gt;')
+				.replace(/"/g, '&quot;')
+				.replace(/'/g, '&#039;');
+		}
+
+		function computeScore() {
+			var correct = 0;
+			var wrong = 0;
+			var unanswered = 0;
+			for (var i = 0; i < todays.length; i++) {
+				var q = todays[i];
+				var ans = saved.answers[q.id];
+				if (typeof ans === 'number') {
+					if (ans === q.answerIndex) correct++;
+					else wrong++;
+				} else {
+					unanswered++;
+				}
+			}
+			var penalty = wrong * 0.25; // deduction for wrong answers
+			var finalScore = Math.max(0, correct - penalty);
+			return { correct: correct, wrong: wrong, unanswered: unanswered, total: todays.length, penalty: penalty, finalScore: finalScore };
+		}
+
+		function renderResults() {
+			var s = computeScore();
+			var pct = Math.round(100 * (s.finalScore / s.total));
+			var html = '';
+			html += '<div class="results-summary">';
+			html += '<strong>Graded Score:</strong> ' + s.finalScore.toFixed(2) + ' / ' + s.total + ' (' + pct + '%)';
+			html += '<div class="muted">Correct: ' + s.correct + ' • Wrong: ' + s.wrong + ' • Unanswered: ' + s.unanswered + ' • Deduction: -' + s.penalty.toFixed(2) + '</div>';
+			html += '</div>';
+			html += '<div class="results-breakdown">';
+			for (var i = 0; i < todays.length; i++) {
+				var q = todays[i];
+				var chosen = saved.answers[q.id];
+				var correct = q.answerIndex;
+				var status = (typeof chosen !== 'number') ? 'unanswered' : (chosen === correct ? 'correct' : 'wrong');
+				html += '<div class="rb-item ' + status + '">';
+				html += '<div class="rb-head">Q' + (i + 1) + ' • ' + q.type + ' — ' + (status === 'correct' ? 'Correct' : status === 'wrong' ? 'Wrong (-0.25)' : 'Unanswered') + '</div>';
+				html += '<div class="rb-prompt">' + escapeHtml(q.prompt) + '</div>';
+				html += '<div class="rb-ans">Answer: ' + escapeHtml(q.choices[correct]) + (typeof chosen === 'number' && chosen !== correct ? ' • Your choice: ' + escapeHtml(q.choices[chosen]) : '') + '</div>';
+				html += '</div>';
+			}
+			html += '</div>';
+			resultsEl.innerHTML = html;
+			resultsEl.hidden = false;
+			// Scroll to results so the user sees the grading immediately
+			resultsEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+		}
+
+		prevBtn.addEventListener('click', function() {
+			if (saved.currentIndex > 0) { saved.currentIndex--; persist(); renderQuestion(); }
+		});
+		nextBtn.addEventListener('click', function() {
+			if (saved.currentIndex < todays.length - 1) { saved.currentIndex++; persist(); renderQuestion(); }
+		});
+		submitBtn.addEventListener('click', function() {
+			if (saved.submitted) return;
+			saved.submitted = true; persist(); renderQuestion(); renderResults();
+		});
+		resetBtn.addEventListener('click', function() {
+			if (!confirm('Reset today\'s attempt?')) return;
+			saved = { dailyId: dailyId, answers: {}, currentIndex: 0, submitted: false, questionSet: null };
+			persist();
+			resultsEl.hidden = true;
+			// Generate new question set
+			var shuffled = seededShuffle(combined, seed);
+			todays = shuffled.slice(0, 10);
+			saved.questionSet = todays;
+			persist();
+			renderQuestion();
+		});
+
+		newQuestionsBtn.addEventListener('click', function() {
+			if (!confirm('Get fresh questions for more practice?')) return;
+			// Use time-based seed for fresh questions
+			var timeSeed = Date.now() >>> 0;
+			var shuffled = seededShuffle(combined, timeSeed);
+			todays = shuffled.slice(0, 10);
+			saved.questionSet = todays;
+			saved.answers = {};
+			saved.currentIndex = 0;
+			saved.submitted = false;
+			persist();
+			resultsEl.hidden = true;
+			renderQuestion();
+		});
+
+		// Initial render
+		if (saved.submitted) renderResults();
+		renderQuestion();
+		}
+	})();
+	</script>
+</body>
+</html>
+
+
